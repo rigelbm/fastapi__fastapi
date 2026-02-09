@@ -77,6 +77,15 @@ class Dependant:
 
     @cached_property
     def _unwrapped_call(self) -> Any:
+        call = self.call
+        if call is None:
+            return call  # pragma: no cover
+        while isinstance(call, partial):
+            call = call.func
+        return call
+
+    @cached_property
+    def _fully_unwrapped_call(self) -> Any:
         if self.call is None:
             return self.call  # pragma: no cover
         unwrapped = inspect.unwrap(self.call)
@@ -84,28 +93,40 @@ class Dependant:
             unwrapped = unwrapped.func
         return unwrapped
 
+    @staticmethod
+    def _check_gen(call: Any) -> bool:
+        if inspect.isgeneratorfunction(call):
+            return True
+        dunder_call = getattr(call, "__call__", None)  # noqa: B004
+        return inspect.isgeneratorfunction(dunder_call)
+
+    @staticmethod
+    def _check_async_gen(call: Any) -> bool:
+        if inspect.isasyncgenfunction(call):
+            return True
+        dunder_call = getattr(call, "__call__", None)  # noqa: B004
+        return inspect.isasyncgenfunction(dunder_call)
+
+    @staticmethod
+    def _check_coroutine(call: Any) -> bool:
+        if inspect.isroutine(call):
+            return iscoroutinefunction(call)
+        if inspect.isclass(call):
+            return False
+        dunder_call = getattr(call, "__call__", None)  # noqa: B004
+        return iscoroutinefunction(dunder_call)
+
     @cached_property
     def is_gen_callable(self) -> bool:
-        if inspect.isgeneratorfunction(self._unwrapped_call):
-            return True
-        dunder_call = getattr(self._unwrapped_call, "__call__", None)  # noqa: B004
-        return inspect.isgeneratorfunction(dunder_call)
+        return self._check_gen(self._unwrapped_call) or self._check_gen(self._fully_unwrapped_call)
 
     @cached_property
     def is_async_gen_callable(self) -> bool:
-        if inspect.isasyncgenfunction(self._unwrapped_call):
-            return True
-        dunder_call = getattr(self._unwrapped_call, "__call__", None)  # noqa: B004
-        return inspect.isasyncgenfunction(dunder_call)
+        return self._check_async_gen(self._unwrapped_call) or self._check_async_gen(self._fully_unwrapped_call)
 
     @cached_property
     def is_coroutine_callable(self) -> bool:
-        if inspect.isroutine(self._unwrapped_call):
-            return iscoroutinefunction(self._unwrapped_call)
-        if inspect.isclass(self._unwrapped_call):
-            return False
-        dunder_call = getattr(self._unwrapped_call, "__call__", None)  # noqa: B004
-        return iscoroutinefunction(dunder_call)
+        return self._check_coroutine(self._unwrapped_call) or self._check_coroutine(self._fully_unwrapped_call)
 
     @cached_property
     def computed_scope(self) -> Union[str, None]:
