@@ -107,6 +107,9 @@ class ModelField:
 
     @property
     def alias(self) -> str:
+        va = self.field_info.validation_alias
+        if isinstance(va, str):
+            return va
         a = self.field_info.alias
         return a if a is not None else self.name
 

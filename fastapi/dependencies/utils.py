@@ -523,7 +523,14 @@ def analyze_param(
         )
         if isinstance(field_info, (params.Form, temp_pydantic_v1_params.Form)):
             ensure_multipart_is_installed()
-        if not field_info.alias and getattr(field_info, "convert_underscores", None):
+        # Get validation_alias if it's a simple string (not AliasPath/AliasChoices)
+        validation_alias = getattr(field_info, "validation_alias", None)
+        if isinstance(validation_alias, str):
+            alias = validation_alias
+        elif (
+            not field_info.alias
+            and getattr(field_info, "convert_underscores", None)
+        ):
             alias = param_name.replace("_", "-")
         else:
             alias = field_info.alias or param_name
